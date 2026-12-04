@@ -1,0 +1,69 @@
+table DimCostItem
+	lineageTag: fbf4abc1-e2e7-4bff-b8a8-408413835561
+
+	column 'Cost Item'
+		dataType: string
+		lineageTag: 44c6f1d2-fcae-4a59-b1ed-a80f7c0405a6
+		summarizeBy: none
+		sourceColumn: Cost Item
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Cost Item EN'
+		dataType: string
+		lineageTag: 10bb27f9-022f-4d0f-87a8-ca09187d54da
+		summarizeBy: none
+		sourceColumn: Cost Item EN
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'GL Account'
+		dataType: string
+		lineageTag: 18a5af3d-e393-486a-9d26-1ef919c66785
+		summarizeBy: none
+		sourceColumn: GL Account
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Cost Group'
+		dataType: string
+		lineageTag: 2cbeb63b-f5ed-4cc1-ba58-9dc263122451
+		summarizeBy: none
+		sourceColumn: Cost Group
+
+		annotation SummarizationSetBy = Automatic
+
+	partition DimCostItem = m
+		mode: import
+		source =
+				let
+				    Source = #table(
+				    type table [Cost Item = text, Cost Item EN = text, GL Account = text, Cost Group = text],
+				    {
+				        {"เงินเดือน", "Salary", "61001001010", "Salary"},
+				        {"ค่าจ้างชั่วคราว", "Temporary Wages", null, "Salary"},
+				        {"เงินรางวัล", "Bonus", "61001001020", "Bonus"},
+				        {"เงินรางวัลวิชา TII", "TII Certification Bonus", null, "Bonus"},
+				        {"ค่าเบี้ยขยัน", "Attendance Bonus", null, "Bonus"},
+				        {"เงินช่วย", "Subsidy", null, "Allowance"},
+				        {"ค่า Allowance", "Allowance", "61001101060", "Allowance"},
+				        {"ค่าเสี่ยงภัย", "Hazard Pay", null, "Allowance"},
+				        {"ค่าวิชาชีพ", "Professional Allowance", "61001102060", "Allowance"},
+				        {"ค่าพาหนะ", "Transportation Allowance", null, "Allowance"},
+				        {"คชจ.สวัสดิการเบี้ยชีวิต/อบ.", "Life & Accident Insurance Premium", "61001101020", "Welfare"},
+				        {"คชจ.สวัสดิการเงินประกันสังคม", "Social Security Contribution", "61001101050", "Welfare"},
+				        {"คชจ.สวัสดิการอื่น ๆ", "Other Welfare", null, "Welfare"},
+				        {"คชจ.สวัสดิการกองทุนสำรองเลี้ยงชีพ", "Provident Fund Contribution", "61001101070", "Welfare"},
+				        {"คชจ.พัฒนากำลังคน", "Training & Development", null, "Training"},
+				        {"ค่าที่ปรึกษา", "Consultant Fees", null, "Other"},
+				        {"ค่าเดินทาง น้ำมัน Taxi", "Travel (Fuel & Taxi)", null, "Other"},
+				        {"ค่ารับรอง", "Entertainment", null, "Other"},
+				        {"ค่าโทรศัพท์เคลื่อนที่", "Mobile Phone", null, "Other"},
+				        {"ค่าซ่อมบำรุงยานพาหนะ", "Vehicle Maintenance", null, "Other"},
+				        {"ค่าจ้าง Outsource", "Outsource Fees", null, "Outsource"}
+				    })
+				in
+				    Source
+
+	annotation PBI_ResultType = Table
+

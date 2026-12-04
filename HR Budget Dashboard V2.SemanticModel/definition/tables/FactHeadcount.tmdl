@@ -1,0 +1,114 @@
+table FactHeadcount
+	lineageTag: f02305f0-bd68-4d56-a72f-1e9f97586e76
+
+	column Company
+		dataType: string
+		lineageTag: 22ad78ad-b7ab-4052-9578-47cf65a76926
+		summarizeBy: none
+		sourceColumn: Company
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Dept Code'
+		dataType: string
+		lineageTag: 98b33b33-4c72-49c5-b49c-3014dd52bc8c
+		summarizeBy: none
+		sourceColumn: Dept Code
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Employee Level'
+		dataType: string
+		lineageTag: eab952c8-c658-40d4-bb42-b498c2d51b82
+		summarizeBy: none
+		sourceColumn: Employee Level
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Employee Type'
+		dataType: string
+		lineageTag: 0a1d9de0-ae28-40c7-a0c6-f1c3c7e07b29
+		summarizeBy: none
+		sourceColumn: Employee Type
+
+		annotation SummarizationSetBy = Automatic
+
+	column Gender
+		dataType: string
+		lineageTag: b3dc6829-c522-4569-a705-89a9e5223c04
+		summarizeBy: none
+		sourceColumn: Gender
+
+		annotation SummarizationSetBy = Automatic
+
+	column Month
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 99374a7f-02a0-4f5c-9dcc-01aa00b00c45
+		summarizeBy: none
+		sourceColumn: Month
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Status
+		dataType: string
+		lineageTag: 339e125c-520c-4166-88a2-f0bb8b1c0361
+		summarizeBy: none
+		sourceColumn: Status
+
+		annotation SummarizationSetBy = Automatic
+
+	column HC
+		dataType: int64
+		formatString: 0
+		lineageTag: 4d3c83db-85de-49a1-9b1f-d4fe43de32c1
+		summarizeBy: sum
+		sourceColumn: HC
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Dept Key'
+		dataType: string
+		lineageTag: cc3310f9-ff64-4297-b252-597c3c187678
+		summarizeBy: none
+		sourceColumn: Dept Key
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'HR Department Group'
+		dataType: string
+		lineageTag: 27fc9bcd-5816-491c-a79f-cdb4ce126053
+		summarizeBy: none
+		sourceColumn: HR Department Group
+
+		annotation SummarizationSetBy = Automatic
+
+	partition FactHeadcount = m
+		mode: import
+		source =
+				let
+				    BudgetEnd = #date(pBudgetYear, 12, 1),
+				    ExSrc = Table.SelectColumns(stg_Existing, {"Company", "Dept Code", "Employee Level", "Employee Type", "Gender", "Snapshot Date"}),
+				    Ex    = Table.ExpandListColumn(Table.AddColumn(ExSrc, "Month", each fnMonthRange([Snapshot Date], BudgetEnd)), "Month"),
+				    Ex2   = Table.AddColumn(Table.AddColumn(Table.RemoveColumns(Ex, {"Snapshot Date"}),
+				                "Status", each "Existing", type text), "HC", each 1, Int64.Type),
+				        HiSrc = Table.SelectColumns(stg_Hires, {"Company", "Dept Code", "Employee Level", "Employee Type", "Status", "Start Date", "HR Department Group"}),
+				    Hi    = Table.ExpandListColumn(Table.AddColumn(HiSrc, "Month", each fnMonthRange([Start Date], BudgetEnd)), "Month"),
+				    Hi2   = Table.AddColumn(Table.RemoveColumns(Hi, {"Start Date"}), "HC", each 1, Int64.Type),
+				    Tr    = Table.AddColumn(Table.RenameColumns(
+				                Table.SelectColumns(stg_Transfer, {"Company", "Dept Code", "Position", "Employee Type", "Month", "HC"}),
+				                {{"Position", "Employee Level"}}), "Status", each "Transfer", type text),
+				    Ou    = Table.AddColumn(Table.AddColumn(Table.RenameColumns(
+				                Table.SelectColumns(stg_Outsource, {"Company", "Dept Code", "Month", "Number of Outsourcing"}),
+				                {{"Number of Outsourcing", "HC"}}), "Status", each "Outsource", type text),
+				                "Employee Type", each "Outsource", type text),
+				    All   = Table.Combine({Ex2, Hi2, Tr, Ou}),
+				    Key   = Table.AddColumn(All, "Dept Key", each [Company] & "|" & [Dept Code], type text),
+				    Typed = Table.TransformColumnTypes(Key, {{"Month", type date}, {"HC", Int64.Type}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

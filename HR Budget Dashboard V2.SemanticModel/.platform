@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "HR Budget Dashboard V2"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "1934252a-d86f-4734-bc68-ff62bc841ee2"
+  }
+}

@@ -1,0 +1,91 @@
+table FactCost
+	lineageTag: bdacf73a-2713-4175-a567-9933cef8e401
+
+	column Company
+		dataType: string
+		lineageTag: 33901eb9-5b52-4c23-915d-ca74511bab15
+		summarizeBy: none
+		sourceColumn: Company
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Dept Code'
+		dataType: string
+		lineageTag: b938b603-79d6-4d53-b350-71e890177082
+		summarizeBy: none
+		sourceColumn: Dept Code
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Cost Item'
+		dataType: string
+		lineageTag: c9fb5903-d87a-428f-a044-0af08b66a768
+		summarizeBy: none
+		sourceColumn: Cost Item
+
+		annotation SummarizationSetBy = Automatic
+
+	column Month
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 19da6c21-3c8a-4d7c-a507-315b2e06f505
+		summarizeBy: none
+		sourceColumn: Month
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Amount
+		dataType: double
+		lineageTag: 6f05674e-7817-4cb8-9973-ad55050c4c22
+		summarizeBy: sum
+		sourceColumn: Amount
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column Status
+		dataType: string
+		lineageTag: 83e40d4e-ab79-40c4-9998-6ec8bedc6e7e
+		summarizeBy: none
+		sourceColumn: Status
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Dept Key'
+		dataType: string
+		lineageTag: 000eb9f8-60ac-4e8e-8ee9-cf5721faf25b
+		summarizeBy: none
+		sourceColumn: Dept Key
+
+		annotation SummarizationSetBy = Automatic
+
+	partition FactCost = m
+		mode: import
+		source =
+				let
+				    BudgetEnd = #date(pBudgetYear, 12, 1),
+				    SnapStart = List.Min(stg_Existing[Snapshot Date]),
+				    EnToTh    = Record.FromList(DimCostItem[Cost Item], DimCostItem[Cost Item EN]),
+				    Ex    = Table.ExpandListColumn(Table.AddColumn(stg_ExistingCost, "Month", each fnMonthRange(SnapStart, BudgetEnd)), "Month"),
+				    Ex2   = Table.AddColumn(Table.RenameColumns(Ex, {{"Cost Dept Code", "Dept Code"}}), "Amount", each
+				                [Monthly Amount] * (if Date.Year([Month]) = pBudgetYear then 1 + pIncrease else 1), type number),
+				    Ex3   = Table.AddColumn(Table.SelectColumns(Ex2, {"Company", "Dept Code", "Cost Item", "Month", "Amount"}),
+				                "Status", each "Existing", type text),
+				    Mn    = Table.AddColumn(Table.SelectColumns(stg_Manual, {"Company", "Dept Code", "Cost Item", "Month", "Amount"}),
+				                "Status", each "Transfer", type text),
+				    Ou    = Table.AddColumn(Table.AddColumn(Table.RenameColumns(
+				                Table.SelectColumns(stg_Outsource, {"Company", "Dept Code", "Month", "Monthly Cost"}),
+				                {{"Monthly Cost", "Amount"}}), "Cost Item", each "ค่าจ้าง Outsource", type text),
+				                "Status", each "Outsource", type text),
+				    All   = Table.Combine({Ex3, Mn, Ou}),
+				    Thai  = Table.TransformColumns(All, {{"Cost Item", each Record.FieldOrDefault(EnToTh, _, _), type text}}),
+				    Key   = Table.AddColumn(Thai, "Dept Key", each [Company] & "|" & [Dept Code], type text),
+				    Typed = Table.TransformColumnTypes(Key, {{"Month", type date}, {"Amount", type number}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

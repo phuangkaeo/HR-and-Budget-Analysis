@@ -1,0 +1,27 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-GB
+	valueFilterBehavior: independent
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 0
+
+annotation PBI_QueryOrder = ["pFolder","pBudgetYear","pIncrease","fnLoadCsv","fnMonthToDate","fnSplitDept","fnMonthRange","stg_Existing","stg_Hires","stg_Transfer","stg_Manual","stg_Outsource","stg_ExistingCost","DimDate","DimCompany","DimDepartment","DimLevel","DimStatus","DimCostItem","FactHeadcount","FactCost","_measure"]
+
+annotation PBI_ProTooling = ["DevMode"]
+
+ref table DimDate
+ref table DimCompany
+ref table DimDepartment
+ref table DimLevel
+ref table DimStatus
+ref table DimCostItem
+ref table FactHeadcount
+ref table FactCost
+ref table _measure
+
+ref cultureInfo en-US
+

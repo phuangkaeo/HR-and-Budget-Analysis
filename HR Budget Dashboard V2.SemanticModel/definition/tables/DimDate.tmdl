@@ -1,0 +1,105 @@
+table DimDate
+	lineageTag: d1ed912e-7f0b-4bff-97fb-c1d3317d6bbe
+	dataCategory: Time
+
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: Long Date
+		lineageTag: da56e6c1-b9c5-482c-b32d-b2587f3049f3
+		summarizeBy: none
+		sourceColumn: Date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column Year
+		dataType: int64
+		formatString: 0
+		lineageTag: f5c50032-90a3-44cb-a767-9928d691594e
+		summarizeBy: sum
+		sourceColumn: Year
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Month No'
+		dataType: int64
+		formatString: 0
+		lineageTag: ae1f3850-322c-4167-91a3-f0b503b7580a
+		summarizeBy: sum
+		sourceColumn: Month No
+
+		annotation SummarizationSetBy = Automatic
+
+	column Month
+		dataType: string
+		lineageTag: ee1e6df2-765f-4136-b659-0277fea37382
+		summarizeBy: none
+		sourceColumn: Month
+		sortByColumn: 'Month No'
+
+		changedProperty = SortByColumn
+
+		annotation SummarizationSetBy = Automatic
+
+	column YearMonth
+		dataType: string
+		lineageTag: fb6dc674-aaf5-45ca-972d-46d6ec4bbd02
+		summarizeBy: none
+		sourceColumn: YearMonth
+
+		annotation SummarizationSetBy = Automatic
+
+	column Period
+		dataType: string
+		lineageTag: 3a9f6bf5-5dec-4009-9ad5-0fc80b719496
+		summarizeBy: none
+		sourceColumn: Period
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Month Start'
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: a51710d5-ca15-46d2-a6a7-321b8cce85f0
+		summarizeBy: none
+		sourceColumn: Month Start
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column 'Month Label'
+		dataType: string
+		lineageTag: 91825f9b-7ff1-430e-a080-24ba2dc81a3c
+		summarizeBy: none
+		sourceColumn: Month Label
+		sortByColumn: YearMonth
+
+		changedProperty = SortByColumn
+
+		annotation SummarizationSetBy = Automatic
+
+	partition DimDate = m
+		mode: import
+		source =
+				let
+				    StartDate = #date(Number.RoundDown(pBudgetYear) - 1, 1, 1),
+				    EndDate   = #date(Number.RoundDown(pBudgetYear), 12, 31),
+				    Dates     = List.Dates(StartDate, Duration.Days(EndDate - StartDate) + 1, #duration(1, 0, 0, 0)),
+				    T         = Table.FromList(Dates, Splitter.SplitByNothing(), {"Date"}),
+				    Typed     = Table.TransformColumnTypes(T, {{"Date", type date}}),
+				    Year      = Table.AddColumn(Typed, "Year", each Date.Year([Date]), Int64.Type),
+				    MonthNo   = Table.AddColumn(Year, "Month No", each Date.Month([Date]), Int64.Type),
+				    Month     = Table.AddColumn(MonthNo, "Month", each Date.ToText([Date], "MMM", "en-US"), type text),
+				    YM        = Table.AddColumn(Month, "YearMonth", each Date.ToText([Date], "yyyy-MM"), type text),
+				    MStart    = Table.AddColumn(YM, "Month Start", each Date.StartOfMonth([Date]), type date),
+				    Period    = Table.AddColumn(MStart, "Period", each if [Year] = pBudgetYear then "Budget" else "Last year", type text),
+				    Label = Table.AddColumn(Period, "Month Label", each Date.ToText([Date], "MMM yy", "en-US"), type text)
+				
+				in
+				    Label
+
+	annotation PBI_ResultType = Table
+

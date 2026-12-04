@@ -1,0 +1,83 @@
+table DimLevel
+	lineageTag: 57c2fc20-b224-4706-a6cf-7e8f3bb94c9e
+
+	column 'Employee Level'
+		dataType: string
+		lineageTag: fa69e470-fcfe-49ef-9d7d-0ad5b9db3ac1
+		summarizeBy: none
+		sourceColumn: Employee Level
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Level EN'
+		dataType: string
+		lineageTag: 2ea72623-9db9-4254-a086-1c221d1ad093
+		summarizeBy: none
+		sourceColumn: Level EN
+
+		annotation SummarizationSetBy = Automatic
+
+	column Rank
+		dataType: int64
+		formatString: 0
+		lineageTag: 7da2aea9-ee8d-4b65-9174-1edef666a9f2
+		summarizeBy: none
+		sourceColumn: Rank
+
+		annotation SummarizationSetBy = Automatic
+
+	column Band
+		dataType: string
+		lineageTag: 2c55f94d-e393-4adb-b597-adc06a80f6b5
+		summarizeBy: none
+		sourceColumn: Band
+		sortByColumn: 'Band Sort'
+
+		changedProperty = SortByColumn
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Band Sort' =
+			
+			SWITCH (
+			    TRUE (),
+			    DimLevel[Rank] <= 4, 1,     -- Executive
+			    DimLevel[Rank] <= 9, 2,     -- Senior Management
+			    DimLevel[Rank] <= 13, 3,    -- Management
+			    4                           -- Staff
+			)
+		formatString: 0
+		lineageTag: f48959b0-2958-48bc-a6e1-3dfceecb1abd
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	partition DimLevel = m
+		mode: import
+		source =
+				let
+				    Source = #table(
+				    type table [Employee Level = text, Level EN = text, Rank = Int64.Type, Band = text],
+				    {
+				        {"กรรมการผู้จัดการ", "Managing Director", 1, "Executive"},
+				        {"รองกรรมการผู้จัดการอาวุโส", "Senior Deputy Managing Director", 2, "Executive"},
+				        {"รองกรรมการผู้จัดการ", "Deputy Managing Director", 3, "Executive"},
+				        {"ผู้ช่วยกรรมการผู้จัดการ", "Assistant Managing Director", 4, "Executive"},
+				        {"ที่ปรึกษา", "Advisor", 5, "Senior Management"},
+				        {"ผู้อำนวยการอาวุโส", "Senior Director", 6, "Senior Management"},
+				        {"ผู้อำนวยการ", "Director", 7, "Senior Management"},
+				        {"รองผู้อำนวยการ", "Deputy Director", 8, "Senior Management"},
+				        {"ผู้ช่วยผู้อำนวยการ", "Assistant Director", 9, "Senior Management"},
+				        {"ผู้จัดการอาวุโส", "Senior Manager", 10, "Management"},
+				        {"ผู้จัดการส่วน", "Section Manager", 11, "Management"},
+				        {"รองผู้จัดการส่วน", "Deputy Section Manager", 12, "Management"},
+				        {"ผู้ช่วยผู้จัดการส่วน", "Assistant Section Manager", 13, "Management"},
+				        {"เจ้าหน้าที่อาวุโส", "Senior Officer", 14, "Staff"},
+				        {"เจ้าหน้าที่", "Officer", 15, "Staff"},
+				        {"พนักงาน", "Staff", 16, "Staff"}
+				    })
+				in
+				    Source
+
+	annotation PBI_ResultType = Table
+

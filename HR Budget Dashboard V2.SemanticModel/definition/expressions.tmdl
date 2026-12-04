@@ -1,0 +1,220 @@
+expression pFolder = "C:\Users\phich\OneDrive\Documents\IAE\Project HR Data\HR_Budget_anonymous" meta [IsParameterQuery = true, IsParameterQueryRequired = false, Type = type text]
+	lineageTag: 5a340efb-5c4c-4b92-8788-e2b7482406ce
+
+	annotation PBI_ResultType = Text
+
+expression pBudgetYear =
+		let
+		    Source = 2025 meta [IsParameterQuery = true, IsParameterQueryRequired = false, Type = type number]
+		in
+		    Source
+	lineageTag: 7df1d371-d9fe-441f-9417-fa866919d029
+
+	annotation PBI_ResultType = Number
+
+expression pIncrease =
+		let
+		    Source = 0.05 meta [IsParameterQuery = true, IsParameterQueryRequired = false, Type = type number]
+		in
+		    Source
+	lineageTag: 96e3356e-3388-4a8d-9064-6614939e9433
+
+	annotation PBI_ResultType = Number
+
+expression fnLoadCsv =
+		let
+		    Source = (fileName as text) as table =>
+		let
+		    Source = Csv.Document(
+		        File.Contents(pFolder & "\" & fileName),
+		        [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+		    Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars = true]),
+		    Trimmed = Table.TransformColumnNames(Promoted, Text.Trim)
+		in
+		    Trimmed
+		in
+		    Source
+	lineageTag: 07b79918-2068-44e4-a853-75e429f1fd80
+
+	annotation PBI_ResultType = Function
+
+expression fnMonthToDate =
+		let
+		    Source = (label as nullable text) as nullable date =>
+		let
+		    t = if label = null then null else Text.Trim(label),
+		    isLY = t <> null and Text.StartsWith(t, "LY "),
+		    mon = if t = null then null else Text.Start(if isLY then Text.Middle(t, 3) else t, 3),
+		    idx = List.PositionOf({"Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"}, mon),
+		    yr = if isLY then pBudgetYear - 1 else pBudgetYear
+		in
+		    if t = null or idx < 0 then null else #date(yr, idx + 1, 1)
+		in
+		    Source
+	lineageTag: 9b607f62-7769-4c94-9436-91e50468e65c
+
+	annotation PBI_ResultType = Function
+
+expression fnSplitDept =
+		let
+		  Source = (tbl as table, col as text) as table =>
+		let
+		    Split = Table.SplitColumn(tbl, col,
+		        Splitter.SplitTextByEachDelimiter({" - "}, QuoteStyle.None, false),
+		        {"Dept Code", "Dept Name"}),
+		    Clean = Table.TransformColumns(Split, {
+		        {"Dept Code", each Text.Trim(Text.BeforeDelimiter(_ & "_", "_")), type text},
+		        {"Dept Name", Text.Trim, type text}})
+		in
+		    Clean
+		in
+		  Source
+	lineageTag: caa43208-97d5-4b8b-9679-808c275465e1
+
+	annotation PBI_ResultType = Function
+
+expression fnMonthRange =
+		let
+		    Source = (startDate as date, endDate as date) as list =>
+		    let n = (Date.Year(endDate) * 12 + Date.Month(endDate))
+		          - (Date.Year(startDate) * 12 + Date.Month(startDate)) + 1
+		    in if n <= 0 then {} else List.Transform({0 .. n - 1}, each Date.AddMonths(startDate, _))
+		in
+		    Source
+	lineageTag: d964eff3-7d2f-477f-be3d-54e152669ab3
+
+	annotation PBI_ResultType = Function
+
+expression stg_Hires =
+		let
+		    Source  = fnLoadCsv("HR Headcount Input for Budget Load.csv"),
+		    Dept    = fnSplitDept(Table.RemoveColumns(Source, {"Department Code"}), "Department Desc"),
+		    Start   = Table.AddColumn(Dept, "Start Date", each fnMonthToDate([Start Month]), type date),
+		    Section = Table.ReplaceValue(Start, "0", null, Replacer.ReplaceValue, {"Section"}),
+		    MktFlag = Table.TransformColumns(Section, {{"Flag MKT Expenses", each if _ = "" or _ = null then "N" else _, type text}}),
+		    Dropped = Table.RemoveColumns(MktFlag, {"Channel", "Branch", "Product", "Project", "Start Month"}),
+		    Status  = Table.RenameColumns(Dropped, {{"Employee Status", "Status"}})
+		in
+		    Status
+	lineageTag: b95cecf8-058a-471b-abbf-c2ae44a23e4f
+
+	annotation PBI_ResultType = Table
+
+expression stg_Outsource =
+		let
+		    Source  = fnLoadCsv("HR Outsource Input Load.csv"),
+		    Dropped = Table.RemoveColumns(Source, {"Channel", "Branch", "Product", "Project", "Validate", "Item"}),
+		    Dept    = fnSplitDept(Dropped, "Department"),
+		    Text    = Table.TransformColumns(Dept, {
+		        {"Details / Assumption", Text.Trim, type text},
+		        {"Hardware Type", each if _ = "" then null else Text.Proper(Text.Trim(_)), type text}}),
+		    Nums    = Table.TransformColumns(Text, {
+		        {"Number of Outsourcing", Number.From, Int64.Type},
+		        {"Service Rate", each Number.From(_, "en-US"), type number}}),
+		    Dates   = Table.AddColumn(
+		        Table.AddColumn(Nums, "Start Date", each fnMonthToDate([Start Month]), type date),
+		        "End Date", each fnMonthToDate([End Month]), type date),
+		    Months  = Table.AddColumn(Dates, "Month", each fnMonthRange([Start Date], [End Date])),
+		    Rows    = Table.ExpandListColumn(Months, "Month"),
+		    Typed   = Table.TransformColumnTypes(Rows, {{"Month", type date}}),
+		    Cost    = Table.AddColumn(Typed, "Monthly Cost", each [Service Rate] * [Number of Outsourcing], type number)
+		in
+		    Cost
+	lineageTag: 8e2604e6-53f1-4b7a-9b21-e96631fc8f1f
+
+	annotation PBI_ResultType = Table
+
+expression stg_ExistingCost =
+		let
+		    Source  = stg_Existing,
+		    Cols    = Table.ColumnNames(Source),
+		    First   = List.PositionOf(Cols, "Flag Bonus") + 1,
+		    Last    = List.PositionOf(Cols, "Snapshot Date"),
+		    Cost    = List.Range(Cols, First, Last - First),
+		    Keys    = {"Employee No.", "Company", "Cost Dept Code", "Employee Level", "Employee Type"},
+		    Kept    = Table.SelectColumns(Source, Keys & Cost),
+		    Long    = Table.UnpivotOtherColumns(Kept, Keys, "Cost Item", "Monthly Amount"),
+		    NonZero = Table.SelectRows(Long, each [Monthly Amount] <> 0)
+		in
+		    NonZero
+	lineageTag: 449a1406-4f05-4d31-8b45-19592d1e412a
+
+	annotation PBI_ResultType = Table
+
+expression stg_Existing =
+		let
+		    Source   = fnLoadCsv("HR Existing Load.csv"),
+		    AllCols  = Table.ColumnNames(Source),
+		    CostCols = List.Skip(AllCols, List.PositionOf(AllCols, "Flag Bonus") + 1),
+		    ToNum    = Table.TransformColumns(Source,
+		        List.Transform(CostCols, (c) => {c, each if _ = null or _ = "" then 0
+		            else Number.From(Text.Remove(_, ","), "en-US"), type number})),
+		    Renamed  = Table.RenameColumns(ToNum, {
+		        {"Department Code (Manpower)", "Dept Code"}, {"Department Desc (Manpower)", "Dept Name"},
+		        {"Department Code 2 (Cost)", "Cost Dept Code"}, {"Department 2 Desc (Cost)", "Cost Dept Name"}}),
+		    Dates    = Table.TransformColumnTypes(Renamed, {
+		        {"Start Working Date", type date}, {"Start PVD Date", type date}}, "en-GB"),
+		    Period   = Table.AddColumn(Dates, "Snapshot Date", each
+		        #date(Number.IntegerDivide(Number.From([PERIOD]), 100), Number.Mod(Number.From([PERIOD]), 100), 1), type date),
+		    Flags    = Table.TransformColumns(Period, {
+		        {"Flag Bonus", each if _ = "" or _ = null then "Y" else _, type text},
+		        {"Flag PVD (N)", each if _ = "" or _ = null then "Y" else _, type text}}),
+		    Blank    = Table.ReplaceValue(Flags, "", null, Replacer.ReplaceValue, {"Branch Code", "Section"}),
+		    Typed    = Table.TransformColumnTypes(Blank, {{"Employee No.", type text}, {"Division Code", type text}}),
+		    AddSex   = Table.AddColumn(Typed, "Gender", each
+		        let
+		            n = Text.Trim([Employee Name] ?? ""),
+		            Prefixes = {
+		                {"ท่านผู้หญิง", "Female"}, {"ว่าที่ร้อยตรีหญิง", "Female"}, {"ว่าที่ร้อยตรี", "Male"},
+		                {"นางสาว", "Female"}, {"น.ส.", "Female"}, {"นาง", "Female"}, {"นาย", "Male"},
+		                {"Mrs", "Female"}, {"Miss", "Female"}, {"Ms", "Female"}, {"Mr", "Male"}},
+		            Match = List.First(List.Select(Prefixes, (p) => Text.StartsWith(n, p{0})), null)
+		        in
+		            if Match = null then "Unknown" else Match{1},
+		        type text),
+		    NoName   = Table.RemoveColumns(AddSex, {"Employee Name"}),
+		  #"Renamed columns" = Table.RenameColumns(NoName, {{"เงินเดือน", "Salary"}}),
+		  #"Changed column type" = Table.TransformColumnTypes(#"Renamed columns", {{"PERIOD", Int64.Type}, {"Company", type text}, {"Division Desc", type text}, {"Dept Code", type text}, {"Dept Name", type text}, {"Cost Dept Code", type text}, {"Cost Dept Name", type text}, {"Branch Code", type text}, {"Section", type text}, {"Employee Type", type text}, {"Employee Level", type text}, {"Position", type text}}, "en-US"),
+		  #"Renamed columns 1" = Table.RenameColumns(#"Changed column type", {{"เงินรางวัล", "Bonus"}, {"ค่าจ้างชั่วคราว", "temporary wages"}, {"เงินช่วย", "subsidy"}, {"คชจ.พัฒนากำลังคน", "Training & Development"}, {"ค่าที่ปรึกษา", "Consultant Fees"}, {"ค่า Allowance", "Allowance"}, {"ค่าเสี่ยงภัย", "Hazard Pay"}, {"เงินรางวัลวิชา TII", "TII Certification Bonus"}, {"ค่าวิชาชีพ", "Professional Allowance"}, {"ค่าพาหนะ", "Transportation Allowance"}, {"ค่าเบี้ยขยัน", "Attendance Bonus"}, {"คชจ.สวัสดิการเบี้ยชีวิต/อบ.", "Life & Accident Insurance Premium"}, {"คชจ.สวัสดิการเงินประกันสังคม", "Social Security Contribution"}, {"คชจ.สวัสดิการอื่น ๆ", "Other Welfare"}, {"คชจ.สวัสดิการกองทุนสำรองเลี้ยงชีพ", "Provident Fund Contribution"}, {"ค่าเดินทาง น้ำมัน Taxi", "Travel (Fuel & Taxi)"}, {"ค่ารับรอง", "Entertainment"}, {"ค่าโทรศัพท์เคลื่อนที่", "Mobile Phone"}, {"ค่าซ่อมบำรุงยานพาหนะ", "Vehicle Maintenance"}})
+		in
+		    #"Renamed columns 1"
+	lineageTag: 9ed618cf-1f29-468a-b37b-76163f642262
+
+	annotation PBI_ResultType = Table
+
+expression stg_Transfer =
+		let
+		    Source  = fnLoadCsv("HR Headcount Transfer Load_2025.csv"),
+		    Dept    = fnSplitDept(Source, "Department"),
+		    Kept    = Table.RemoveColumns(Dept, {"Channel", "Product", "Branch", "Project"}),
+		    Keys    = {"Dept Code", "Dept Name", "Company", "Position", "HR Status", "Employee Type"},
+		    Long    = Table.UnpivotOtherColumns(Kept, Keys, "Month Label", "HC"),
+		    NoBlank = Table.SelectRows(Long, each [HC] <> null and [HC] <> ""),
+		    Typed   = Table.TransformColumns(NoBlank, {{"HC", Number.From, Int64.Type}}),
+		    Month   = Table.AddColumn(Typed, "Month", each fnMonthToDate([Month Label]), type date),
+		    Result  = Table.RemoveColumns(Table.SelectRows(Month, each [HC] <> 0), {"Month Label"})
+		in
+		    Result
+	lineageTag: 5c4fa9ec-fb04-4d51-9690-79071a055da4
+
+	annotation PBI_ResultType = Table
+
+expression stg_Manual =
+		let
+		    Source  = fnLoadCsv("HR Manual load by Account.csv"),
+		    Renamed = Table.RenameColumns(Source, {
+		        {"GBL Company", "Company"}, {"Department Code", "Dept Code"},
+		        {"GBL Department", "Dept Name"}, {"GL Account Code", "GL Account"}, {"Description", "Cost Item"}}),
+		    Dropped = Table.RemoveColumns(Renamed, {"GL Account HR"}),
+		    Keys    = {"Company", "Dept Code", "Dept Name", "GL Account", "Cost Item", "Employee Type"},
+		    Long    = Table.UnpivotOtherColumns(Dropped, Keys, "Month Label", "Amount"),
+		    NoBlank = Table.SelectRows(Long, each [Amount] <> null and [Amount] <> ""),
+		    Typed   = Table.TransformColumns(NoBlank, {{"Amount", each Number.From(_, "en-US"), type number}}),
+		    Month   = Table.AddColumn(Typed, "Month", each fnMonthToDate([Month Label]), type date),
+		    Result  = Table.RemoveColumns(Month, {"Month Label"})
+		in
+		    Result
+	lineageTag: dbd14a7e-6373-4568-9c42-f1f8a13d7451
+
+	annotation PBI_ResultType = Table
+

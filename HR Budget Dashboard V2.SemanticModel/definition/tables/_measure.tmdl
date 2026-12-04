@@ -1,0 +1,595 @@
+table _measure
+	lineageTag: adff2641-e273-4c1e-86a7-36f68b9704f5
+
+	measure HC =
+			
+			VAR LastMonth = DATE ( YEAR ( MAX ( DimDate[Date] ) ), MONTH ( MAX ( DimDate[Date] ) ), 1 )
+			RETURN CALCULATE ( SUM ( FactHeadcount[HC] ), DimDate[Date] = LastMonth )
+		formatString: 0
+		displayFolder: Headcount
+		lineageTag: f69f65de-cd08-4785-9ba8-2f9d1eafcdf9
+
+	measure 'Existing HC' = CALCULATE ( [HC], DimStatus[Status] = "Existing" )
+		formatString: 0
+		displayFolder: Headcount
+		lineageTag: 538f5d1a-04fa-4c24-8b36-96a40432b033
+
+	measure 'New Roles HC' = CALCULATE ( [HC], DimStatus[Status] = "New" )
+		formatString: 0
+		displayFolder: Headcount
+		lineageTag: 8bf7cb07-b089-4ccf-b9f0-9ce6d855c4ef
+
+	measure 'Replacement HC' = CALCULATE ( [HC], DimStatus[Status] = "Replace" )
+		formatString: 0
+		displayFolder: Headcount
+		lineageTag: 529c8abb-a110-4ecb-bfc7-28415dbea038
+
+	measure 'Net Transfer HC' = CALCULATE ( [HC], DimStatus[Status] = "Transfer" )
+		formatString: 0
+		displayFolder: Headcount
+		lineageTag: 3bfb4f42-1f72-46cc-9a58-ea969c465c09
+
+	measure 'Outsource HC' = CALCULATE ( [HC], DimStatus[Status] = "Outsource" )
+		formatString: 0
+		displayFolder: Outsource
+		lineageTag: d16add34-2636-41b9-80cb-f1a3a14e4979
+
+	measure 'Planned HC' = CALCULATE ( [HC], DimStatus[Adds To Net HC] = "Y" )
+		formatString: 0
+		displayFolder: Headcount
+		lineageTag: 8523d5a2-7316-43b4-b776-7f8cfd18cf9f
+
+	measure 'Hires Starting' =
+			
+			SUMX (
+			    VALUES ( DimDate[Month Start] ),
+			    VAR cur  = CALCULATE ( SUM ( FactHeadcount[HC] ), KEEPFILTERS ( DimStatus[Status] IN { "New", "Replace" } ) )
+			    VAR prev = CALCULATE ( SUM ( FactHeadcount[HC] ), KEEPFILTERS ( DimStatus[Status] IN { "New", "Replace" } ),
+			                           DATEADD ( DimDate[Date], -1, MONTH ) )
+			    RETURN cur - prev
+			)
+		formatString: 0
+		displayFolder: Headcount
+		lineageTag: 0f346f77-5a5a-4ba1-8200-c970195a3614
+
+	measure 'Total Cost' = SUM ( FactCost[Amount] )
+		formatString: "฿"#,0.00;-"฿"#,0.00;"฿"#,0.00
+		displayFolder: Cost
+		lineageTag: 3a8f0815-3050-4665-aa08-37f129c64d4a
+
+		annotation PBI_FormatHint = {"currencyCulture":"th-TH"}
+
+	measure 'Budget Cost' = CALCULATE ( [Total Cost], DimDate[Period] = "Budget" )
+		formatString: "฿"#,0.00;-"฿"#,0.00;"฿"#,0.00
+		displayFolder: Cost
+		lineageTag: 544b0c59-db20-4687-8be4-cb57b636ad96
+
+		annotation PBI_FormatHint = {"currencyCulture":"th-TH"}
+
+	measure 'Salary Cost' = CALCULATE ( [Total Cost], DimCostItem[Cost Group] = "Salary" )
+		formatString: "฿"#,0.00;-"฿"#,0.00;"฿"#,0.00
+		displayFolder: Cost
+		lineageTag: 978e600e-1778-4622-813d-98930c9633ee
+
+		annotation PBI_FormatHint = {"currencyCulture":"th-TH"}
+
+	measure 'Outsource Cost' = CALCULATE ( [Total Cost], DimStatus[Status] = "Outsource" )
+		formatString: "฿"#,0.00;-"฿"#,0.00;"฿"#,0.00
+		displayFolder: Cost
+		lineageTag: 61e63b4b-1049-4772-a845-9339fecba1bc
+
+		annotation PBI_FormatHint = {"currencyCulture":"th-TH"}
+
+	measure 'Transfer Net Cost' = CALCULATE ( [Total Cost], DimStatus[Status] = "Transfer" )
+		displayFolder: Cost
+		lineageTag: e6363130-e0f7-4d74-8140-7cdd5299f979
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Cost per Head (monthly)' =
+			
+			DIVIDE (
+			    CALCULATE ( [Total Cost], DimStatus[Status] = "Existing" ),
+			    SUMX ( VALUES ( DimDate[Month Start] ),
+			           CALCULATE ( SUM ( FactHeadcount[HC] ), DimStatus[Status] = "Existing" ) )
+			)
+		displayFolder: Cost
+		lineageTag: 15924229-78b7-45a0-bfc7-690183ccda5a
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Transfer Check' = CALCULATE ( [Transfer Net Cost], REMOVEFILTERS ( DimCompany ), REMOVEFILTERS ( DimDepartment ) )
+		lineageTag: 787baa15-9a6d-48c9-885b-a0881a8c1b62
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure Headline =
+			
+			VAR hires = CALCULATE ( [Planned Hires], DimDate[YearMonth] = "2025-12" )
+			VAR staff = CALCULATE ( [Existing HC], DimDate[YearMonth] = "2024-06" )
+			RETURN FORMAT ( hires, "#,0" ) & " hires planned on top of " & FORMAT ( staff, "#,0" ) & " current staff"
+		displayFolder: Headcount
+		lineageTag: b212a58d-a181-4249-b1b2-578f6cda674e
+
+	measure 'Planned Hires' = [New Roles HC] + [Replacement HC]
+		formatString: 0
+		displayFolder: Headcount
+		lineageTag: 4afcdf44-e96c-4075-87dd-f13442041496
+
+	measure 'New Roles (Dec 2025)' = CALCULATE ( [New Roles HC], DimDate[YearMonth] = "2025-12" )
+		formatString: 0
+		displayFolder: Headcount
+		lineageTag: 3080b33d-e095-4103-bdf1-739093696248
+
+	measure 'Replacements (Dec 2025)' = CALCULATE ( [Replacement HC], DimDate[YearMonth] = "2025-12" )
+		formatString: 0
+		displayFolder: Headcount
+		lineageTag: f414141e-e691-40ed-8f25-6d2a82b61e9b
+
+	measure 'Gauge Blank' = [New Roles (Dec 2025)] + [Replacements (Dec 2025)]
+		formatString: 0
+		lineageTag: 86b5dcfb-33ea-4e72-95f5-e6d32844261f
+
+	measure 'Planned Hires (Dec 2025)' = CALCULATE ( [Planned Hires], DimDate[YearMonth] = "2025-12" )
+		formatString: 0
+		displayFolder: Headcount
+		lineageTag: 6b704041-eef5-4f65-8440-096d38f59606
+
+	measure 'Existing HC (Jun 2024)' = CALCULATE ( [Existing HC], DimDate[YearMonth] = "2024-06" )
+		formatString: #,0
+		displayFolder: Headcount
+		lineageTag: 0b1d6081-1f6c-4ce5-b5a3-b261fc88a1e2
+
+	measure 'Female HC (Jun 2024)' = CALCULATE ( [Existing HC (Jun 2024)], FactHeadcount[Gender] = "Female" )
+		formatString: 0
+		displayFolder: Headcount
+		lineageTag: dbd00b69-bca0-4751-a572-1204a0809ffc
+
+	measure 'Male HC (Jun 2024)' = CALCULATE ( [Existing HC (Jun 2024)], FactHeadcount[Gender] = "Male" )
+		formatString: 0
+		displayFolder: Headcount
+		lineageTag: efc66533-9791-47e9-a9d1-4d0d5e4ad3e9
+
+	measure 'Salary (Jun 2024)' =
+			
+			CALCULATE ( [Salary Cost], DimDate[YearMonth] = "2024-06", DimStatus[Status] = "Existing" )
+		formatString: "฿"#,0.00;-"฿"#,0.00;"฿"#,0.00
+		displayFolder: Headcount
+		lineageTag: 6f5798b1-d245-4c03-a039-16ffe6e48286
+
+		annotation PBI_FormatHint = {"currencyCulture":"th-TH"}
+
+	measure 'Salary per Head (Jun 2024)' = DIVIDE ( [Salary (Jun 2024)], [Existing HC (Jun 2024)] )
+		displayFolder: Headcount
+		lineageTag: de0cc567-55b2-431a-a62a-aebdbf5c4b24
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Female %' = DIVIDE ( [Female HC (Jun 2024)], [Existing HC (Jun 2024)] )
+		formatString: 0.00%;-0.00%;0.00%
+		displayFolder: Headcount
+		lineageTag: 89c1e93a-6663-4f9e-b366-7d108a5ceeae
+
+	measure 'Male %' = DIVIDE ( [Male HC (Jun 2024)], [Existing HC (Jun 2024)] )
+		formatString: 0.00%;-0.00%;0.00%
+		displayFolder: Headcount
+		lineageTag: 5282f12e-a026-42e6-b24d-ad2fe5d21955
+
+	measure 'Sex Title' =
+			
+			VAR f = [Female %]
+			RETURN
+			    SWITCH (
+			        TRUE (),
+			        f >= 0.6, "Two in three staff are women",
+			        f <= 0.4, "Two in three staff are men",
+			        "Staff split evenly by sex"
+			    )
+		displayFolder: Headcount
+		lineageTag: aadab03a-e5a5-4a5c-bf6e-987691f6c7ad
+
+	measure 'Company Chart Title' =
+			
+			VAR Companies = ALLSELECTED ( DimCompany[Company] )
+			VAR Top3 = TOPN ( 3, Companies, [Existing HC (Jun 2024)], DESC )
+			VAR Names = CONCATENATEX ( Top3, DimCompany[Company], ", ", [Existing HC (Jun 2024)], DESC )
+			VAR Share =
+			    DIVIDE (
+			        SUMX ( Top3, [Existing HC (Jun 2024)] ),
+			        CALCULATE ( [Existing HC (Jun 2024)], REMOVEFILTERS ( DimCompany ) )
+			    )
+			RETURN
+			    IF (
+			        COUNTROWS ( Companies ) <= 3,
+			        "Headcount by company · Dec 2025",
+			        Names & " hold " & FORMAT ( Share, "0%" ) & " of current staff"
+			    )
+		displayFolder: Headcount
+		lineageTag: d3ddd1d1-fc8b-4a0a-a70b-73db9526f00c
+
+	measure 'Planned Hires Label' = "+" & FORMAT ( [Planned Hires (Dec 2025)], "#,0" ) & " hires"
+		displayFolder: Headcount
+		lineageTag: f9491483-442c-4d1a-9b20-5f9ff8503210
+
+	measure 'Band Title' =
+			
+			VAR TopBand =
+			    TOPN ( 1, ALLSELECTED ( DimLevel[Band] ), [Planned Hires (Dec 2025)], DESC )
+			RETURN
+			    "Most hiring is at " & MAXX ( TopBand, DimLevel[Band] ) & " level"
+		displayFolder: Headcount
+		lineageTag: 34d50f31-1968-414d-a843-fd57d93153f9
+
+	measure 'Cost Group Color' =
+			
+			SWITCH (
+			    SELECTEDVALUE ( DimCostItem[Cost Group] ),
+			    "Salary", "#3F7391",
+			    "Outsource", "#8BD18F",
+			    "#A9C4D3"
+			)
+		displayFolder: Headcount
+		lineageTag: 026836a1-dd2b-4a19-b666-a961adfc9020
+
+	measure 'Cost Title' =
+			
+			VAR c = [Budget Cost]
+			RETURN
+			    "฿" & IF ( c >= 1e9, FORMAT ( c / 1e9, "0.00" ) & "B", FORMAT ( c / 1e6, "#,0.0" ) & "M" )
+			        & " people cost in 2025"
+		displayFolder: Headcount
+		lineageTag: e518bdab-53ae-469b-b9bc-7e4cf1e3fa10
+
+	measure 'Planned HC (Dec 2025)' = CALCULATE ( [Planned HC], DimDate[YearMonth] = "2025-12" )
+		formatString: #,0
+		displayFolder: Headcount
+		lineageTag: a9c1f2b9-941e-4b0d-878d-165f483d1aa6
+
+	measure 'New Roles %' = DIVIDE ( [New Roles (Dec 2025)], [Planned Hires (Dec 2025)] )
+		formatString: 0.00%;-0.00%;0.00%
+		displayFolder: Headcount
+		lineageTag: c7ec38c7-3654-4cde-a3e6-3e3cd01315a0
+
+	measure 'Replacement %' = DIVIDE ( [Replacements (Dec 2025)], [Planned Hires (Dec 2025)] )
+		formatString: 0.00%;-0.00%;0.00%
+		displayFolder: Headcount
+		lineageTag: a83ff177-dd5e-49e2-9407-0c718c506900
+
+	measure 'Hires 2024' = CALCULATE ( [Hires Starting], DimDate[Year] = 2024 )
+		formatString: 0
+		displayFolder: Headcount
+		lineageTag: 5c6ff81b-f809-42cf-bdb8-12b6c9a34601
+
+	measure 'Hires 2025' = CALCULATE ( [Hires Starting], DimDate[Year] = 2025 )
+		formatString: 0
+		displayFolder: Headcount
+		lineageTag: df2b14f4-5d11-44d7-9c86-833ffaab50d6
+
+	measure 'Contract Hires' = CALCULATE ( [Planned Hires (Dec 2025)], FactHeadcount[Employee Type] = "Contract" )
+		formatString: 0
+		displayFolder: Headcount
+		lineageTag: cbf67874-32c6-40fd-ba8f-753acb579fd7
+
+	measure 'Hires Bar' = [Planned Hires (Dec 2025)]
+		formatString: 0
+		displayFolder: Headcount
+		lineageTag: cb246735-742e-4a1a-aa79-31aa5bf0f0a7
+
+	measure 'Cost per Head 2025 (monthly)' =
+			
+			DIVIDE (
+			    CALCULATE ( [Total Cost], DimDate[Period] = "Budget", DimStatus[Status] = "Existing" ),
+			    12 * [Existing HC (Jun 2024)]
+			)
+		displayFolder: Cost
+		lineageTag: a4505605-1c7e-441b-af33-ddf0e1b59781
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Transfer Moved 2025' =
+			
+			SUMX (
+			    VALUES ( DimCompany[Company] ),
+			    MAX ( 0, CALCULATE ( [Transfer Net Cost], DimDate[Period] = "Budget" ) )
+			)
+		displayFolder: Cost
+		lineageTag: 1ebdddbd-6957-4561-abbe-932b19747a08
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Outsource Months 2025' =
+			
+			CALCULATE ( SUM ( FactHeadcount[HC] ), DimStatus[Status] = "Outsource", DimDate[Period] = "Budget" )
+		formatString: 0
+		displayFolder: Outsource
+		lineageTag: ff3404f8-d4fa-4cff-aa05-e23063f6b264
+
+	measure 'Outsource Cost 2025' = CALCULATE ( [Outsource Cost], DimDate[Period] = "Budget" )
+		formatString: "฿"#,0.00;-"฿"#,0.00;"฿"#,0.00
+		displayFolder: Outsource
+		lineageTag: 01c767ee-3e5a-4ee1-904e-9f2c81564334
+
+		annotation PBI_FormatHint = {"currencyCulture":"th-TH"}
+
+	measure 'Avg Monthly Rate' = DIVIDE ( [Outsource Cost 2025], [Outsource Months 2025] )
+		formatString: "฿"#,0.00;-"฿"#,0.00;"฿"#,0.00
+		displayFolder: Outsource
+		lineageTag: 857c80a8-5789-40cf-8bf2-626f07eb1c79
+
+		annotation PBI_FormatHint = {"currencyCulture":"th-TH"}
+
+	measure 'Outsource HC (Dec 2025)' = CALCULATE ( [Outsource HC], DimDate[YearMonth] = "2025-12" )
+		formatString: 0
+		displayFolder: Outsource
+		lineageTag: ce8a63d2-b7f3-4f50-991d-62d6ed0a7709
+
+	measure 'IT Contractors (Dec 2025)' = CALCULATE ( [Outsource HC (Dec 2025)], DimDepartment[Function Type] = "IT" )
+		formatString: 0
+		displayFolder: Outsource
+		lineageTag: e01943d7-3a3a-47d0-80b7-bffd383f5720
+
+	measure 'IT Cost Share' = DIVIDE ( CALCULATE ( [Outsource Cost 2025], DimDepartment[Function Type] = "IT" ), [Outsource Cost 2025] )
+		formatString: 0.00%;-0.00%;0.00%
+		displayFolder: Outsource
+		lineageTag: c3c1952c-2a78-4f8e-9f1b-cd52074c9a02
+
+	measure 'bar outsource' = [Outsource Cost 2025]
+		displayFolder: Outsource
+		lineageTag: 75a16ecd-5a10-4129-9dd6-48c883663c4c
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Ref Current Staff' =
+			
+			FORMAT ( [Female HC (Jun 2024)], "#,0" ) & " female · "
+			    & FORMAT ( [Male HC (Jun 2024)], "#,0" ) & " male"
+		displayFolder: Headcount
+		lineageTag: acd94429-04c2-4a29-a546-b9cd1e1af5fb
+
+	measure 'Ref Salary' =
+			
+			"฿" & FORMAT ( [Salary per Head (Jun 2024)], "#,0" ) & " per head"
+		displayFolder: Cost
+		lineageTag: 74d6fd2a-a07a-4120-9d70-3013db9b2935
+
+	measure 'Ref Headcount' =
+			
+			VAR g = [HC Growth %]
+			RETURN
+			    IF ( g >= 0, "+", "" ) & FORMAT ( g, "0.0%" ) & " vs Jun 2024"
+		displayFolder: Headcount
+		lineageTag: b494f250-f9cb-4838-9c8c-53da44177d3f
+
+	measure 'HC Growth %' = DIVIDE ( [Planned HC (Dec 2025)] - [Existing HC (Jun 2024)], [Existing HC (Jun 2024)] )
+		displayFolder: Headcount
+		lineageTag: 91778945-a089-47b2-a731-7bf8eca330c4
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Ref Outsource' =
+			
+			FORMAT ( [Outsource HC (Dec 2025)], "#,0" ) & " active in Dec 2025"
+		displayFolder: Outsource
+		lineageTag: e35f2487-4fc0-4f0c-bbc5-4272e87411d5
+
+	measure 'Ref New Roles' = FORMAT ( [New Roles %], "0%" ) & " of planned hires"
+		displayFolder: Headcount
+		lineageTag: 9cf4c80e-c6ce-447b-a77e-4104bd347414
+
+	measure 'Ref Replacements' = FORMAT ( [Replacement %], "0%" ) & " of planned hires"
+		displayFolder: Headcount
+		lineageTag: d33d68b3-7151-461f-9352-09f110d1112c
+
+	measure 'Ref Hires 2024' = "vs " & FORMAT ( [Hires 2025], "#,0" ) & " starting in 2025"
+		displayFolder: Headcount
+		lineageTag: fb3cfa09-63f0-4971-a02b-a1afdf603bf8
+
+	measure 'Ref Contract' = FORMAT ( [Planned Hires (Dec 2025)] - [Contract Hires], "#,0" ) & " permanent hires"
+		displayFolder: Outsource
+		lineageTag: 658af9e9-20e1-498a-8a94-9e080ff363c1
+
+	measure 'Ramp Title' =
+			
+			VAR StartHC = CALCULATE ( [Planned HC], DimDate[YearMonth] = "2024-06" )
+			VAR EndHC   = [Planned HC (Dec 2025)]
+			VAR Months =
+			    CALCULATETABLE (
+			        VALUES ( DimDate[Month Start] ),
+			        DimDate[Month Start] >= DATE ( 2024, 7, 1 ),
+			        DimDate[Month Start] <= DATE ( 2025, 12, 1 )
+			    )
+			VAR Gains =
+			    ADDCOLUMNS (
+			        Months,
+			        "@Gain",
+			            VAR m = DimDate[Month Start]
+			            RETURN
+			                CALCULATE ( [Planned HC], DimDate[Month Start] = m )
+			                    - CALCULATE ( [Planned HC], DimDate[Month Start] = EDATE ( m, -1 ) )
+			    )
+			VAR TopRow   = TOPN ( 1, Gains, [@Gain], DESC )
+			VAR TopMonth = MAXX ( TopRow, DimDate[Month Start] )
+			VAR TopShare = DIVIDE ( MAXX ( TopRow, [@Gain] ), EndHC - StartHC )
+			VAR Verb     = IF ( EndHC >= StartHC, "grows", "falls" )
+			RETURN
+			    "Headcount " & Verb & " from " & FORMAT ( StartHC, "#,0" ) & " to " & FORMAT ( EndHC, "#,0" )
+			        & IF ( EndHC > StartHC && TopShare >= 0.4, ", mostly in " & FORMAT ( TopMonth, "MMMM yyyy" ), "" )
+		displayFolder: Headcount
+		lineageTag: b312206e-c238-4905-b03b-35fd9c884f87
+
+	measure 'Function Title' =
+			
+			VAR Groups =
+			    FILTER ( VALUES ( FactHeadcount[HR Department Group] ), NOT ISBLANK ( FactHeadcount[HR Department Group] ) )
+			VAR Ranked  = ADDCOLUMNS ( Groups, "@Hires", [Planned Hires (Dec 2025)] )
+			VAR TopRow  = TOPN ( 1, Ranked, [@Hires], DESC )
+			VAR TopName = MAXX ( TopRow, FactHeadcount[HR Department Group] )
+			VAR Share   = DIVIDE ( MAXX ( TopRow, [@Hires] ), [Planned Hires (Dec 2025)] )
+			RETURN
+			    TopName & " functions take " & FORMAT ( Share, "0%" ) & " of hires"
+		displayFolder: Headcount
+		lineageTag: e2924911-a5f2-47c4-a789-e9ba5f48e6ba
+
+	measure 'Hiring Company Title' =
+			
+			VAR Companies = ALLSELECTED ( DimCompany[Company] )
+			VAR Top2 = TOPN ( 2, Companies, [Planned Hires (Dec 2025)], DESC )
+			VAR Names =
+			    CONCATENATEX ( Top2, DimCompany[Company], " and ", [Planned Hires (Dec 2025)], DESC )
+			VAR Share =
+			    DIVIDE (
+			        SUMX ( Top2, [Planned Hires (Dec 2025)] ),
+			        CALCULATE ( [Planned Hires (Dec 2025)], REMOVEFILTERS ( DimCompany ) )
+			    )
+			RETURN
+			    IF (
+			        COUNTROWS ( Companies ) <= 2,
+			        "Planned hires by company",
+			        Names & " account for " & FORMAT ( Share, "0%" ) & " of hires"
+			    )
+		displayFolder: Headcount
+		lineageTag: 6be496a7-63f9-4946-b409-28b8b4873f53
+
+	measure 'Dept Table Title' =
+			
+			VAR Top10 = TOPN ( 10, ALLSELECTED ( DimDepartment[Dept Key] ), [Planned Hires (Dec 2025)], DESC )
+			VAR Share =
+			    DIVIDE (
+			        SUMX ( Top10, [Planned Hires (Dec 2025)] ),
+			        CALCULATE ( [Planned Hires (Dec 2025)], REMOVEFILTERS ( DimDepartment ) )
+			    )
+			RETURN
+			    "Top 10 departments hold " & FORMAT ( Share, "0%" ) & " of hires"
+		displayFolder: Headcount
+		lineageTag: 71f8e6a9-b2f9-4c4b-b6a0-f9659e3a6871
+
+	measure 'Salary Cost 2025' = CALCULATE ( [Salary Cost], DimDate[Period] = "Budget" )
+		displayFolder: Cost
+		lineageTag: d137b774-706c-473a-a356-1143172d1de2
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Salary Share' = DIVIDE ( [Salary Cost 2025], [Budget Cost] )
+		formatString: 0.00%;-0.00%;0.00%
+		displayFolder: Cost
+		lineageTag: ed712f2d-c05c-4896-92a5-34e6e1cd430a
+
+	measure 'Transfer Net Cost 2025' = CALCULATE ( [Transfer Net Cost], DimDate[Period] = "Budget" )
+		displayFolder: Cost
+		lineageTag: cc6d6595-8331-47c7-9ba7-6fa12e5eaeff
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Cost Step Title' =
+			
+			VAR Dec24 = CALCULATE ( [Total Cost], DimDate[YearMonth] = "2024-12", DimStatus[Status] IN { "Existing", "Outsource" } )
+			VAR Jan25 = CALCULATE ( [Total Cost], DimDate[YearMonth] = "2025-01", DimStatus[Status] IN { "Existing", "Outsource" } )
+			VAR Step  = DIVIDE ( Jan25 - Dec24, Dec24 )
+			RETURN "Monthly people cost steps up " & FORMAT ( Step, "0.0%" ) & " in January 2025"
+		displayFolder: Cost
+		lineageTag: 3978d4fc-232d-464b-a9e3-e5af819191ce
+
+	measure 'Transfer Title' =
+			
+			"Transfers move ฿" & FORMAT ( [Transfer Moved 2025] / 1e6, "#,0.0" ) & "M"
+			    & IF ( ABS ( [Transfer Check] ) < 1, ", netting to ฿0", "" )
+		displayFolder: Cost
+		lineageTag: 136a8983-13ba-4a5b-b95d-0ec0091fc827
+
+	measure 'Cost Company Title' =
+			
+			VAR Companies = ALLSELECTED ( DimCompany[Company] )
+			VAR Top2  = TOPN ( 2, Companies, [Budget Cost], DESC )
+			VAR Names = CONCATENATEX ( Top2, DimCompany[Company], " and ", [Budget Cost], DESC )
+			VAR Share = DIVIDE ( SUMX ( Top2, [Budget Cost] ), CALCULATE ( [Budget Cost], REMOVEFILTERS ( DimCompany ) ) )
+			RETURN
+			    IF ( COUNTROWS ( Companies ) <= 2, "Budget cost by company",
+			         Names & " account for " & FORMAT ( Share, "0%" ) & " of people cost" )
+		displayFolder: Cost
+		lineageTag: 9ecf052f-fd3c-49cb-ab3b-e093955feb83
+
+	measure 'Transfer Color' = IF ( [Transfer Net Cost 2025] >= 0, "#3F7391", "#E85D5D" )
+		displayFolder: Cost
+		lineageTag: adb485c6-9726-4ee8-84e4-907172222f11
+
+	measure 'Ref Budget Cost' =
+			
+			"Jan – Dec 2025 · ฿" & FORMAT ( DIVIDE ( [Budget Cost], 12 ) / 1e6, "#,0.0" ) & "M per month"
+		displayFolder: Cost
+		lineageTag: 6f600280-c49e-4f20-8dbc-3f2709c7da3d
+
+	measure 'Ref Outsource Cost' =
+			
+			"Jan – Dec 2025 · ฿" & FORMAT ( DIVIDE ( [Outsource Cost 2025], 12 ) / 1e6, "#,0.0" ) & "M per month"
+		displayFolder: Outsource
+		lineageTag: 34093775-d209-4d5e-8def-9c7c70e3fb37
+
+	measure 'Ref Outsource HC' =
+			
+			"vs " & FORMAT ( CALCULATE ( [Outsource HC], DimDate[YearMonth] = "2024-06" ), "#,0" ) & " in Jun 2024"
+		displayFolder: Outsource
+		lineageTag: 5c9e7ac9-779a-4047-9564-6570c1f1d7fa
+
+	measure 'Ref Avg Rate' = "per contractor-month, 2025"
+		displayFolder: Outsource
+		lineageTag: 61b78084-eff6-44aa-b567-0300be3ec840
+
+	measure 'Ref IT' = FORMAT ( [IT Cost Share], "0%" ) & " of outsource cost"
+		displayFolder: Outsource
+		lineageTag: 0b4f8db1-215f-438a-a98a-b72b5982fddf
+
+	measure 'Outsource Ramp Title' =
+			
+			VAR StartHC = CALCULATE ( [Outsource HC], DimDate[YearMonth] = "2024-06" )
+			VAR EndHC   = [Outsource HC (Dec 2025)]
+			VAR Months =
+			    CALCULATETABLE ( VALUES ( DimDate[Month Start] ),
+			        DimDate[Month Start] >= DATE ( 2024, 7, 1 ), DimDate[Month Start] <= DATE ( 2025, 12, 1 ) )
+			VAR Gains =
+			    ADDCOLUMNS ( Months, "@Gain",
+			        VAR m = DimDate[Month Start]
+			        RETURN CALCULATE ( [Outsource HC], DimDate[Month Start] = m )
+			             - CALCULATE ( [Outsource HC], DimDate[Month Start] = EDATE ( m, -1 ) ) )
+			VAR TopRow   = TOPN ( 1, Gains, [@Gain], DESC )
+			VAR TopMonth = MAXX ( TopRow, DimDate[Month Start] )
+			VAR TopShare = DIVIDE ( MAXX ( TopRow, [@Gain] ), EndHC - StartHC )
+			RETURN
+			    "Contracted staff go from " & FORMAT ( StartHC, "#,0" ) & " to " & FORMAT ( EndHC, "#,0" )
+			        & IF ( EndHC > StartHC && TopShare >= 0.4, ", mostly in " & FORMAT ( TopMonth, "MMMM yyyy" ), "" )
+		displayFolder: Outsource
+		lineageTag: 441e1d2d-707a-4a75-9fca-847a7429b41d
+
+	measure 'Rate Title' =
+			
+			VAR ITRate    = CALCULATE ( [Avg Monthly Rate], DimDepartment[Function Type] = "IT" )
+			VAR OtherRate = CALCULATE ( [Avg Monthly Rate], DimDepartment[Function Type] = "Other" )
+			RETURN
+			    IF ( ISBLANK ( ITRate ) || ISBLANK ( OtherRate ),
+			         "Average monthly rate per contractor",
+			         "An IT contractor costs " & FORMAT ( DIVIDE ( ITRate, OtherRate ), "0.0" ) & "× other outsourced roles" )
+		displayFolder: Outsource
+		lineageTag: 6be66fa0-929c-4318-ac0e-6ab32adc8178
+
+	measure 'Outsource Company Title' =
+			
+			VAR Companies = ALLSELECTED ( DimCompany[Company] )
+			VAR Top1    = TOPN ( 1, Companies, [Outsource Cost 2025], DESC )
+			VAR TopName = MAXX ( Top1, DimCompany[Company] )
+			VAR Share   = DIVIDE ( SUMX ( Top1, [Outsource Cost 2025] ), CALCULATE ( [Outsource Cost 2025], REMOVEFILTERS ( DimCompany ) ) )
+			RETURN
+			    IF ( COUNTROWS ( Companies ) <= 1, "Outsource cost by company",
+			         TopName & " accounts for " & FORMAT ( Share, "0%" ) & " of outsource cost" )
+		displayFolder: Outsource
+		lineageTag: 1ba5a2b2-0a41-43e4-9691-1e3eb52d2d84
+
+	partition _measure = m
+		mode: import
+		source =
+				let
+				  Source = Table.FromRows(Json.Document(Binary.Decompress(Binary.FromText("i44FAA==", BinaryEncoding.Base64), Compression.Deflate)), let _t = ((type nullable text) meta [Serialized.Text = true]) in type table [Column1 = _t]),
+				    #"Removed Columns" = Table.RemoveColumns(Source,{"Column1"})
+				in
+				  #"Removed Columns"
+
+	annotation PBI_ResultType = Table
+

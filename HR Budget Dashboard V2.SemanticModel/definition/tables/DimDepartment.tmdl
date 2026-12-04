@@ -1,0 +1,83 @@
+table DimDepartment
+	lineageTag: 0eacac24-28a9-460d-b5f9-d3ea5d7ea308
+
+	column Company
+		dataType: string
+		lineageTag: b6c3f603-4ed4-48ea-83f1-dca034e60de2
+		summarizeBy: none
+		sourceColumn: Company
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Dept Code'
+		dataType: string
+		lineageTag: 895613b5-3761-41ba-a8f7-3e6870fe778f
+		summarizeBy: none
+		sourceColumn: Dept Code
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Dept Name'
+		dataType: string
+		lineageTag: 6b5f326a-0b3f-42e1-ab10-325d13ba9679
+		summarizeBy: none
+		sourceColumn: Dept Name
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Division Code'
+		dataType: string
+		lineageTag: 46f0e5e0-0c44-4c91-a0ea-e36ffffe2f42
+		summarizeBy: none
+		sourceColumn: Division Code
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Division Desc'
+		dataType: string
+		lineageTag: 03dff168-7e20-409b-a3af-8df609878a12
+		summarizeBy: none
+		sourceColumn: Division Desc
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Dept Key'
+		dataType: string
+		lineageTag: f8d7ef13-7187-466c-b9ed-408e1416b60c
+		summarizeBy: none
+		sourceColumn: Dept Key
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Function Type'
+		dataType: string
+		lineageTag: aa694783-f9d2-4662-91f6-5df10649ea7a
+		summarizeBy: none
+		sourceColumn: Function Type
+
+		annotation SummarizationSetBy = Automatic
+
+	partition DimDepartment = m
+		mode: import
+		source =
+				let
+				    Ex1 = Table.AddColumn(Table.SelectColumns(stg_Existing, {"Company", "Dept Code", "Dept Name", "Division Code", "Division Desc"}), "Priority", each 1),
+				    Ex2 = Table.AddColumn(Table.RenameColumns(
+				              Table.SelectColumns(stg_Existing, {"Company", "Cost Dept Code", "Cost Dept Name", "Division Code", "Division Desc"}),
+				              {{"Cost Dept Code", "Dept Code"}, {"Cost Dept Name", "Dept Name"}}), "Priority", each 2),
+				    Hi  = Table.AddColumn(Table.SelectColumns(stg_Hires,     {"Company", "Dept Code", "Dept Name"}), "Priority", each 3),
+				    Tr  = Table.AddColumn(Table.SelectColumns(stg_Transfer,  {"Company", "Dept Code", "Dept Name"}), "Priority", each 4),
+				    Mn  = Table.AddColumn(Table.SelectColumns(stg_Manual,    {"Company", "Dept Code", "Dept Name"}), "Priority", each 5),
+				    Ou  = Table.AddColumn(Table.SelectColumns(stg_Outsource, {"Company", "Dept Code", "Dept Name"}), "Priority", each 6),
+				    All    = Table.Combine({Ex1, Ex2, Hi, Tr, Mn, Ou}),
+				    Sorted = Table.Buffer(Table.Sort(All, {{"Priority", Order.Ascending}})),
+				    Dist   = Table.Distinct(Sorted, {"Company", "Dept Code"}),
+				    Key    = Table.AddColumn(Dist, "Dept Key", each [Company] & "|" & [Dept Code], type text),
+				    Out    = Table.RemoveColumns(Key, {"Priority"}),
+				    Func   = Table.AddColumn(Out, "Function Type", each
+				        if Text.StartsWith([Dept Code], "1100") or Text.StartsWith([Dept Code], "1500") then "IT" else "Other", type text)
+				in
+				    Func
+
+	annotation PBI_ResultType = Table
+

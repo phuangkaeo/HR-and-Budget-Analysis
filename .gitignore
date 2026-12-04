@@ -1,0 +1,13 @@
+# Power BI local cache and settings
+**/.pbi/cache.abf
+**/.pbi/localSettings.json
+
+# No data or binary files
+*.csv
+*.xlsx
+*.zip
+*.pbix
+*.pdf
+*.pptx
+data/
+raw data/

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.14.0/schema.json",
+  "name": "5f3887ad0bc1a39ac108",
+  "position": {
+    "x": 13.223140495867769,
+    "y": 632.06611570247935,
+    "z": 22000,
+    "height": 87.27272727272728,
+    "width": 452.23140495867767,
+    "tabOrder": 24000
+  },
+  "visual": {
+    "visualType": "textbox",
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "●",
+                    "textStyle": {
+                      "fontSize": "14pt",
+                      "color": "#8bd18f"
+                    }
+                  },
+                  {
+                    "value": "  New roles  168        ",
+                    "textStyle": {
+                      "fontSize": "14pt",
+                      "color": "#ffffff"
+                    }
+                  },
+                  {
+                    "value": "●",
+                    "textStyle": {
+                      "fontSize": "14pt",
+                      "color": "#a9c4d3"
+                    }
+                  },
+                  {
+                    "value": "  Replacements  221",
+                    "textStyle": {
+                      "fontSize": "14pt",
+                      "color": "#ffffff"
+                    }
+                  }
+                ],
+                "horizontalTextAlignment": "center"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  }
+}

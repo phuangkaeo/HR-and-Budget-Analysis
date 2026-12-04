@@ -1,0 +1,40 @@
+relationship 416c0f4c-d919-4f95-89b2-f7eb73cab2b0
+	fromColumn: FactHeadcount.Month
+	toColumn: DimDate.Date
+
+relationship 8b325f82-f0e3-ef4d-0ce6-fa49e0427e78
+	fromColumn: FactCost.Month
+	toColumn: DimDate.Date
+
+relationship 1cc6cbc5-5cf2-7a6e-eeba-e3178f50858e
+	fromColumn: FactHeadcount.Company
+	toColumn: DimCompany.Company
+
+relationship e7175cc4-31a5-c62e-c96f-e837eacc6c7c
+	fromColumn: FactCost.Company
+	toColumn: DimCompany.Company
+
+relationship 8c503bb3-3e67-996c-784e-b986a93ce6f3
+	fromColumn: FactHeadcount.'Dept Key'
+	toColumn: DimDepartment.'Dept Key'
+
+relationship 586abb88-642d-eb3c-0277-37f90ec897bd
+	fromColumn: FactCost.'Dept Key'
+	toColumn: DimDepartment.'Dept Key'
+
+relationship 82b59bfe-eb45-e317-f62a-d91f8a91be18
+	fromColumn: FactHeadcount.Status
+	toColumn: DimStatus.Status
+
+relationship 508eab38-afe8-3d50-df62-db516ec67ef6
+	fromColumn: FactCost.Status
+	toColumn: DimStatus.Status
+
+relationship c2bf785d-4449-7a46-10f8-ace073c7c2cd
+	fromColumn: FactHeadcount.'Employee Level'
+	toColumn: DimLevel.'Employee Level'
+
+relationship e0acc76b-ee28-a2f1-bdcd-6fe1ba7dd8ad
+	fromColumn: FactCost.'Cost Item'
+	toColumn: DimCostItem.'Cost Item'
+

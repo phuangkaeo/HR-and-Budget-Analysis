@@ -1,0 +1,25 @@
+table DimCompany
+	lineageTag: e0c691da-e033-455f-91cd-7efedbbd8aa3
+
+	column Company
+		dataType: string
+		lineageTag: ddfdb2e7-7951-40ec-9fa0-bba4899960df
+		summarizeBy: none
+		sourceColumn: Company
+
+		annotation SummarizationSetBy = Automatic
+
+	partition DimCompany = m
+		mode: import
+		source =
+				let
+				    All   = List.Combine({stg_Existing[Company], stg_Hires[Company], stg_Transfer[Company],
+				                          stg_Manual[Company], stg_Outsource[Company]}),
+				    Clean = List.Sort(List.Distinct(List.Select(All, each _ <> null and _ <> ""))),
+				    T     = Table.FromList(Clean, Splitter.SplitByNothing(), {"Company"}),
+				    Typed = Table.TransformColumnTypes(T, {{"Company", type text}})
+				in
+				    Typed
+
+	annotation PBI_ResultType = Table
+

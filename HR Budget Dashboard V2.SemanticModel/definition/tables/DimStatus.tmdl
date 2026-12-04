@@ -1,0 +1,43 @@
+table DimStatus
+	lineageTag: d7bc01d9-23b6-4552-8b18-efe84a83c21f
+
+	column Status
+		dataType: string
+		lineageTag: 3b299005-7a0b-4b49-a038-c102318a9b3a
+		summarizeBy: none
+		sourceColumn: Status
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Adds To Net HC'
+		dataType: string
+		lineageTag: e73668e1-99f1-4a3c-833d-f85afda07487
+		summarizeBy: none
+		sourceColumn: Adds To Net HC
+
+		annotation SummarizationSetBy = Automatic
+
+	column Sort
+		dataType: int64
+		formatString: 0
+		lineageTag: 292fa683-3832-4711-9045-a7ed0efad843
+		summarizeBy: sum
+		sourceColumn: Sort
+
+		annotation SummarizationSetBy = Automatic
+
+	partition DimStatus = m
+		mode: import
+		source =
+				let
+				    Source = #table(
+				    type table [Status = text, Adds To Net HC = text, Sort = Int64.Type],
+				    {
+				        {"Existing", "Y", 1}, {"New", "Y", 2}, {"Replace", "N", 3},
+				        {"Transfer", "Y", 4}, {"Outsource", "N", 5}
+				    })
+				in
+				    Source
+
+	annotation PBI_ResultType = Table
+
