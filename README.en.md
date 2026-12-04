@@ -6,7 +6,7 @@ A Power BI report that turns five raw HR budget loads into a planning dashboard:
 
 > **Data notice** — Based on a freelance BI project for an insurance and finance group. The version published here runs on **anonymised data** (fictional company names, generic departments, scaled amounts), and **no data files are included in this repository**.
 
-![Overview page](screenshots/01-overview.png)
+![Cover](screenshots/00-cover.png)
 
 ---
 
@@ -23,8 +23,8 @@ Every chart title is **written by DAX from the data** (e.g. *"Headcount grows fr
 
 | | |
 | --- | --- |
-| ![Hiring](screenshots/02-hiring.png) | ![Cost](screenshots/03-cost.png) |
-| ![Outsource](screenshots/04-outsource.png) | |
+| ![Overview](screenshots/01-overview.png) | ![Hiring](screenshots/02-hiring.png) |
+| ![Cost](screenshots/03-cost.png) | ![Outsource](screenshots/04-outsource.png) |
 
 ---
 

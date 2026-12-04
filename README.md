@@ -6,7 +6,7 @@ Un rapport Power BI qui transforme cinq fichiers bruts de budget RH en tableau d
 
 > **À propos des données** — Projet issu d'une mission BI freelance pour un groupe d'assurance et de services financiers. La version publiée ici repose sur des **données anonymisées** (sociétés fictives, départements génériques, montants modifiés), et **aucun fichier de données n'est inclus dans ce dépôt**.
 
-![Page Vue d'ensemble](screenshots/01-overview.png)
+![Couverture](screenshots/00-cover.png)
 
 ---
 
@@ -23,8 +23,8 @@ Chaque titre de graphique est **rédigé en DAX à partir des données** (par ex
 
 | | |
 | --- | --- |
-| ![Hiring](screenshots/02-hiring.png) | ![Cost](screenshots/03-cost.png) |
-| ![Outsource](screenshots/04-outsource.png) | |
+| ![Vue d'ensemble](screenshots/01-overview.png) | ![Hiring](screenshots/02-hiring.png) |
+| ![Cost](screenshots/03-cost.png) | ![Outsource](screenshots/04-outsource.png) |
 
 ---
 
